@@ -43,42 +43,7 @@ Vercel Static Hosting (/public) + Python Serverless Function (/api/index.py)
 
 ---
 
-## 4. Folder Structure
-```text
-SafeScroll/
-├── api/index.py              # Vercel serverless entrypoint (imports backend.main.app)
-├── backend/
-│   ├── main.py               # FastAPI routes (all under /api) + CORS + rate limits
-│   ├── database.py           # Supabase PostgreSQL (NullPool) / local SQLite fallback
-│   ├── models.py             # SQLAlchemy ORM: users, comments, reports, audit_log
-│   ├── schemas.py            # Pydantic request/response schemas
-│   ├── auth.py               # hashlib.pbkdf2_hmac passwords, JWT, SHA-256 anon_id
-│   ├── ml.py                 # Pure-Python TF-IDF + LogisticRegression inference
-│   ├── train.py              # Local training script -> exports model/model.json
-│   ├── lexicon.py            # English & Roman-Hindi threat/abuse rule floors
-│   ├── analytics.py          # Stats, 30d trends, topics, repeat offenders, spike alerts, summary
-│   └── seed.py               # Manual idempotent seed (1,500 synthetic comments)
-├── public/                   # Static frontend served at /
-│   ├── index.html            # Landing page
-│   ├── login.html            # Staff login (JWT in localStorage)
-│   ├── dashboard.html        # Moderator workbench (KPIs, charts, queue, CSV upload)
-│   ├── admin.html            # Admin insights (summary, alerts, offenders, print view)
-│   ├── try.html              # Public comment checker with clickable examples
-│   ├── report.html           # Public anonymous harassment report form
-│   ├── css/style.css         # Dark navy + teal theme
-│   └── js/app.js             # Shared API client, nav, footer, toasts, formatters
-├── data/                     # Place Jigsaw train.csv here locally (gitignored)
-├── model/model.json          # Committed ML weights (pure JSON)
-├── requirements.txt          # Minimal Vercel runtime dependencies
-├── requirements-dev.txt      # Local training, seeding & testing dependencies
-├── vercel.json               # Rewrites /api/(.*) -> /api/index, bundles {backend,model}/**
-├── brain.md                  # Manual step-by-step deployment checklist
-└── README.md
-```
-
----
-
-## 5. Features & API Endpoints (all under `/api`)
+## 4. Features & API Endpoints (all under `/api`)
 | Endpoint | Auth | Description |
 | --- | --- | --- |
 | `GET /api/health` | Public | Checks DB connectivity and ML model status |
@@ -97,7 +62,7 @@ SafeScroll/
 
 ---
 
-## 6. Local Setup
+## 7. Local Setup
 1. **Install dependencies:**
    ```bash
    pip install -r requirements.txt -r requirements-dev.txt
@@ -122,26 +87,26 @@ SafeScroll/
 
 ---
 
-## 7. Deploying to Vercel + Supabase
+## 8. Deploying to Vercel + Supabase
 See the numbered checklist in **[brain.md](brain.md)** for exact click-by-click commands: creating the Supabase project, grabbing the Transaction pooler URL (port `6543`), seeding Supabase, pushing to GitHub (keeping `model/model.json`), setting `DATABASE_URL` and `JWT_SECRET` in Vercel, and deploying.
 
 ---
 
-## 8. Privacy & Ethics
+## 9. Privacy & Ethics
 - **Anonymised identities only**: Real usernames are converted to the first 10 hex characters of their SHA-256 hash on ingest and never stored.
 - **No automated punishment**: SafeScroll never bans, suspends, or messages students automatically. Every action requires a human reviewer and is recorded in `audit_log`.
 - **Transparent scoring**: Every flagged item displays its per-label probabilities, severity tier, and any matched lexicon rule.
 
 ---
 
-## 9. Limitations
+## 10. Limitations
 - **Sarcasm, irony & slang**: Bag-of-words TF-IDF + linear models cannot reliably detect subtle sarcasm, coded bullying, or benign friendly banter using swear words.
 - **Hinglish spelling variations**: Roman-Hindi spellings vary widely (e.g., *maardunga*, *marr dunga*); unseen phonetic variants may slip past the lexicon unless added or trained on more local data.
 - **In-memory rate limiting**: Serverless instances reset memory across cold starts, so rate limits are best-effort.
 
 ---
 
-## 10. Future Scope
+## 11. Future Scope
 - Multilingual transformer distillation (e.g. ONNX/API-hosted) for better sarcasm and Hinglish nuance.
 - Role-specific user management UI (password resets, rotating JWT secrets, MFA).
 - Distributed rate limiting (Upstash Redis) and webhook notifications for red threat alerts.
@@ -149,7 +114,7 @@ See the numbered checklist in **[brain.md](brain.md)** for exact click-by-click 
 
 ---
 
-## 11. Credits
+## 12. Credits
 - [FastAPI](https://fastapi.tiangolo.com/) & [SQLAlchemy](https://www.sqlalchemy.org/)
 - [scikit-learn](https://scikit-learn.org/) & [pandas](https://pandas.pydata.org/) (offline training)
 - [Faker](https://faker.readthedocs.io/) (synthetic demo data)
