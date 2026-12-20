@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Moderator Dashboard — SafeScroll</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="flex flex-col min-h-screen">
+  <div id="navbar-mount"></div>
+
+  <!-- Loading overlay -->
+  <div id="dashboard-loader" class="fixed inset-0 bg-[#060d1b]/70 backdrop-blur-sm z-50 flex flex-col items-center justify-center gap-3">
+    <div class="ss-spinner"></div>
+    <p class="text-sm text-slate-300">Loading moderation workbench...</p>
+  </div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Moderator Dashboard</h1>
+        <p class="text-sm text-slate-400 mt-0.5">Review flagged comments, upload CSV batches, and record human decisions.</p>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button id="toggle-upload-btn" type="button" class="ss-btn-secondary px-4 py-2 text-sm inline-flex items-center gap-2">
+          <svg class="w-4 h-4 text-teal-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          Upload CSV
+        </button>
+        <button id="refresh-btn" type="button" class="ss-btn-primary px-4 py-2 text-sm">Refresh</button>
+      </div>
+    </div>
+
+    <!-- Alert Banner -->
+    <div id="alert-banner" class="hidden rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"></div>
+
+    <!-- CSV Upload Panel (collapsible) -->
+    <section id="upload-panel" class="hidden ss-card p-5 border-teal-500/30 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-semibold text-white">Bulk CSV Comment Upload</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Required columns: <code class="text-teal-300">text, platform, username, date</code>. Usernames are hashed immediately to 10-char anonymised IDs.</p>
+        </div>
+        <button id="close-upload-btn" type="button" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <form id="csv-upload-form" class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+        <input id="csv-file-input" type="file" accept=".csv" required class="ss-input text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-teal-500/20 file:text-teal-300 hover:file:bg-teal-500/30 p-1.5 w-full sm:w-auto" />
+        <button id="csv-submit-btn" type="submit" class="ss-btn-primary px-5 py-2 text-xs inline-flex items-center gap-2">
+          <span id="csv-spinner" class="ss-spinner ss-spinner-sm hidden"></span>
+          <span>Analyze &amp; Import</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="ss-card p-5">
+        <div class="text-xs font-medium text-slate-400 uppercase tracking-wide">Total Analyzed</div>
+        <div id="kpi-total" class="text-3xl font-bold text-white mt-2">—</div>
+        <div class="text-xs text-slate-500 mt-1">All platforms</div>
+      </div>
+      <div class="ss-card p-5">
+        <div class="text-xs font-medium text-slate-400 uppercase tracking-wide">Flagged Comments</div>
+        <div id="kpi-flagged" class="text-3xl font-bold text-amber-300 mt-2">—</div>
+        <div id="kpi-high" class="text-xs text-slate-400 mt-1">— high severity</div>
+      </div>
+      <div class="ss-card p-5">
+        <div class="text-xs font-medium text-slate-400 uppercase tracking-wide">Toxic Rate</div>
+        <div id="kpi-toxic-pct" class="text-3xl font-bold text-rose-300 mt-2">—</div>
+        <div class="text-xs text-slate-500 mt-1">Score &ge; 50%</div>
+      </div>
+      <div class="ss-card p-5">
+        <div class="text-xs font-medium text-slate-400 uppercase tracking-wide">Pending Reviews</div>
+        <div id="kpi-pending" class="text-3xl font-bold text-teal-300 mt-2">—</div>
+        <div class="text-xs text-slate-500 mt-1">Awaiting human action</div>
+      </div>
+    </section>
+
+    <!-- Charts row -->
+    <section class="grid lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-6 ss-card p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-white">30-Day Toxicity Trend</h2>
+          <span class="text-[11px] text-slate-400">Flagged count &amp; Toxic %</span>
+        </div>
+        <div class="relative h-64 flex-1">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+
+      <div class="lg:col-span-3 ss-card p-5 flex flex-col">
+        <div class="mb-3">
+          <h2 class="text-sm font-semibold text-white">Label Breakdown</h2>
+          <span class="text-[11px] text-slate-400">Multi-label hits &ge; 0.50</span>
+        </div>
+        <div class="relative h-64 flex-1">
+          <canvas id="labelChart"></canvas>
+        </div>
+      </div>
+
+      <div class="lg:col-span-3 ss-card p-5 flex flex-col">
+        <div class="mb-3">
+          <h2 class="text-sm font-semibold text-white">Top Flagged Topics</h2>
+          <span id="topics-source" class="text-[11px] text-slate-400">Hashtags</span>
+        </div>
+        <div class="relative h-64 flex-1">
+          <canvas id="topicsChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Flagged Comments Queue -->
+    <section class="ss-card overflow-hidden">
+      <div class="p-5 border-b border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Flagged Comments Queue</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Sorted by highest risk score first. AI suggests, humans decide.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="filter-label" class="ss-input px-3 py-1.5 text-xs">
+            <option value="">All Labels</option>
+            <option value="toxic">Toxic</option>
+            <option value="severe_toxic">Severe Toxic</option>
+            <option value="obscene">Obscene</option>
+            <option value="threat">Threat</option>
+            <option value="insult">Insult</option>
+            <option value="identity_hate">Identity Hate</option>
+          </select>
+
+          <select id="filter-severity" class="ss-input px-3 py-1.5 text-xs">
+            <option value="">All Severities</option>
+            <option value="high">High (&ge; 80%)</option>
+            <option value="medium">Medium (50–79%)</option>
+          </select>
+
+          <select id="filter-status" class="ss-input px-3 py-1.5 text-xs">
+            <option value="">All Statuses</option>
+            <option value="pending" selected>Pending</option>
+            <option value="warned">Warned</option>
+            <option value="deleted">Deleted</option>
+            <option value="ignored">Ignored</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-800 bg-[#071122]/80 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-3 px-4">Comment &amp; Topic</th>
+              <th class="py-3 px-4">Platform / Anon ID</th>
+              <th class="py-3 px-4">Top Signal</th>
+              <th class="py-3 px-4">Severity</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-4 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="flagged-tbody" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+
+      <!-- Empty state -->
+      <div id="table-empty" class="hidden py-14 text-center space-y-2">
+        <div class="text-slate-300 font-medium text-sm">No flagged comments match these filters</div>
+        <p class="text-xs text-slate-500">Try clearing filters or switching status to "All Statuses".</p>
+      </div>
+
+      <!-- Pagination -->
+      <div class="p-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+        <div id="page-info">Showing 0 results</div>
+        <div class="flex items-center gap-2">
+          <button id="prev-page" type="button" class="ss-btn-secondary px-3 py-1.5 text-xs disabled:opacity-40">Previous</button>
+          <span id="page-num" class="px-2 text-slate-300 font-medium">1 / 1</span>
+          <button id="next-page" type="button" class="ss-btn-secondary px-3 py-1.5 text-xs disabled:opacity-40">Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="footer-mount"></div>
+  <div id="toast-container"></div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    const currentUser = SafeScroll.requireAuth(["moderator", "admin"]);
+    SafeScroll.renderNavbar("dashboard");
+    SafeScroll.renderFooter();
+    SafeScroll.setupChartDefaults();
+
+    let state = { page: 1, pageSize: 12, totalPages: 1 };
+    let charts = { trend: null, labels: null, topics: null };
+
+    const toggleUploadBtn = document.getElementById("toggle-upload-btn");
+    const uploadPanel = document.getElementById("upload-panel");
+    const closeUploadBtn = document.getElementById("close-upload-btn");
+
+    toggleUploadBtn.addEventListener("click", () => uploadPanel.classList.toggle("hidden"));
+    closeUploadBtn.addEventListener("click", () => uploadPanel.classList.add("hidden"));
+
+    document.getElementById("refresh-btn").addEventListener("click", loadAll);
+
+    ["filter-label", "filter-severity", "filter-status"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", () => {
+        state.page = 1;
+        loadFlaggedTable();
+      });
+    });
+
+    document.getElementById("prev-page").addEventListener("click", () => {
+      if (state.page > 1) {
+        state.page--;
+        loadFlaggedTable();
+      }
+    });
+
+    document.getElementById("next-page").addEventListener("click", () => {
+      if (state.page < state.totalPages) {
+        state.page++;
+        loadFlaggedTable();
+      }
+    });
+
+    document.getElementById("csv-upload-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById("csv-file-input");
+      if (!fileInput.files.length) return;
+      const btn = document.getElementById("csv-submit-btn");
+      const spinner = document.getElementById("csv-spinner");
+      btn.disabled = true;
+      spinner.classList.remove("hidden");
+
+      try {
+        const fd = new FormData();
+        fd.append("file", fileInput.files[0]);
+        const res = await SafeScroll.apiFetch("/api/comments/upload", { method: "POST", body: fd });
+        SafeScroll.showToast(res.message, "success");
+        fileInput.value = "";
+        uploadPanel.classList.add("hidden");
+        await loadAll();
+      } catch (err) {
+        SafeScroll.showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        spinner.classList.add("hidden");
+      }
+    });
+
+    function renderAlertBanner(alerts) {
+      const banner = document.getElementById("alert-banner");
+      const overall = alerts.overall;
+      const cls =
+        overall.level === "red"
+          ? "alert-red"
+          : overall.level === "amber"
+          ? "alert-amber"
+          : "alert-green";
+      const label =
+        overall.level === "red"
+          ? "RED SPIKE ALERT"
+          : overall.level === "amber"
+          ? "AMBER WATCH"
+          : "BASELINE STABLE";
+
+      banner.className = `rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${cls}`;
+      banner.innerHTML = `
+        <div class="space-y-0.5">
+          <div class="text-xs font-bold tracking-wider uppercase">${label}</div>
+          <div class="text-sm font-semibold">${SafeScroll.escapeHtml(overall.message)}</div>
+          <div class="text-xs opacity-80">Last 7 days: ${overall.rate_last_7_days_pct}% (${overall.flagged_last_7_days}/${overall.total_last_7_days}) vs prior 7 days: ${overall.rate_previous_7_days_pct}% (${overall.flagged_previous_7_days}/${overall.total_previous_7_days})</div>
+        </div>
+        <a href="/admin.html" class="ss-btn-secondary px-3.5 py-2 text-xs whitespace-nowrap">View Admin Report &rarr;</a>
+      `;
+    }
+
+    function renderTrendChart(trend) {
+      const ctx = document.getElementById("trendChart").getContext("2d");
+      if (charts.trend) charts.trend.destroy();
+      const series = trend.series || [];
+      charts.trend = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: series.map((d) => d.label),
+          datasets: [
+            {
+              label: "Toxic %",
+              data: series.map((d) => d.toxic_pct),
+              borderColor: "#f43f5e",
+              backgroundColor: "rgba(244,63,94,0.12)",
+              tension: 0.35,
+              fill: true,
+              yAxisID: "y1",
+              pointRadius: 2,
+            },
+            {
+              label: "Flagged",
+              data: series.map((d) => d.flagged),
+              borderColor: "#14b8a6",
+              backgroundColor: "rgba(20,184,166,0.15)",
+              tension: 0.35,
+              yAxisID: "y",
+              pointRadius: 2,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend: { position: "top", labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+            y: { beginAtZero: true, position: "left", ticks: { font: { size: 10 } } },
+            y1: { beginAtZero: true, position: "right", grid: { drawOnChartArea: false }, ticks: { font: { size: 10 }, callback: (v) => v + "%" } },
+          },
+        },
+      });
+    }
+
+    function renderLabelChart(stats) {
+      const ctx = document.getElementById("labelChart").getContext("2d");
+      if (charts.labels) charts.labels.destroy();
+      const counts = stats.label_counts || {};
+      charts.labels = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: SafeScroll.LABELS.map((l) => SafeScroll.LABEL_NAMES[l]),
+          datasets: [
+            {
+              data: SafeScroll.LABELS.map((l) => counts[l] || 0),
+              backgroundColor: ["#f43f5e", "#e11d48", "#f59e0b", "#fb7185", "#14b8a6", "#38bdf8"],
+              borderWidth: 0,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "62%",
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 10 }, padding: 10 } } },
+        },
+      });
+    }
+
+    function renderTopicsChart(topics) {
+      const ctx = document.getElementById("topicsChart").getContext("2d");
+      if (charts.topics) charts.topics.destroy();
+      document.getElementById("topics-source").textContent =
+        topics.source === "hashtags" ? "Hashtags in flagged posts" : "Top keywords";
+      const items = (topics.items || []).slice(0, 6);
+      charts.topics = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: items.map((t) => t.topic),
+          datasets: [
+            {
+              label: "Flagged",
+              data: items.map((t) => t.count),
+              backgroundColor: "#14b8a6",
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { beginAtZero: true, ticks: { font: { size: 10 } } },
+            y: { grid: { display: false }, ticks: { font: { size: 11 } } },
+          },
+        },
+      });
+    }
+
+    async function loadFlaggedTable() {
+      const params = new URLSearchParams({
+        page: String(state.page),
+        page_size: String(state.pageSize),
+      });
+      const label = document.getElementById("filter-label").value;
+      const severity = document.getElementById("filter-severity").value;
+      const status = document.getElementById("filter-status").value;
+      if (label) params.set("label", label);
+      if (severity) params.set("severity", severity);
+      if (status) params.set("status", status);
+
+      try {
+        const data = await SafeScroll.apiFetch(`/api/comments/flagged?${params.toString()}`);
+        state.totalPages = data.total_pages || 1;
+        document.getElementById("page-num").textContent = `${data.page} / ${state.totalPages}`;
+        document.getElementById("page-info").textContent = `Showing ${data.items.length} of ${data.total} flagged comments`;
+        document.getElementById("prev-page").disabled = data.page <= 1;
+        document.getElementById("next-page").disabled = data.page >= state.totalPages;
+
+        const tbody = document.getElementById("flagged-tbody");
+        const empty = document.getElementById("table-empty");
+
+        if (!data.items.length) {
+          tbody.innerHTML = "";
+          empty.classList.remove("hidden");
+          return;
+        }
+        empty.classList.add("hidden");
+
+        tbody.innerHTML = data.items
+          .map(
+            (c) => `
+          <tr class="hover:bg-slate-800/35 transition align-top" id="row-${c.id}">
+            <td class="py-3.5 px-4 max-w-md">
+              <p class="text-slate-200 text-xs sm:text-sm leading-snug">${SafeScroll.escapeHtml(c.text)}</p>
+              <div class="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400">
+                ${c.topic ? `<span class="text-teal-300">${SafeScroll.escapeHtml(c.topic)}</span>` : ""}
+                <span>${SafeScroll.formatDateTime(c.created_at)}</span>
+                ${c.reviewed_by ? `<span class="text-slate-500">&middot; reviewed by ${SafeScroll.escapeHtml(c.reviewed_by)}</span>` : ""}
+              </div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <div class="text-xs font-medium text-slate-200">${SafeScroll.escapeHtml(c.platform)}</div>
+              <div class="text-[11px] font-mono text-slate-400 mt-0.5">#${SafeScroll.escapeHtml(c.anon_id)}</div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <div class="text-xs font-semibold text-slate-100">${SafeScroll.escapeHtml(SafeScroll.LABEL_NAMES[c.top_label] || c.top_label)}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${Math.round(c.max_score * 100)}% score</div>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">${SafeScroll.severityBadge(c.severity)}</td>
+            <td class="py-3.5 px-4 whitespace-nowrap">${SafeScroll.statusBadge(c.status)}</td>
+            <td class="py-3.5 px-4 whitespace-nowrap text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" data-id="${c.id}" data-action="deleted" class="act-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/30 transition">Delete</button>
+                <button type="button" data-id="${c.id}" data-action="warned" class="act-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 transition">Warn</button>
+                <button type="button" data-id="${c.id}" data-action="ignored" class="act-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-slate-500/15 text-slate-300 border border-slate-500/30 hover:bg-slate-500/30 transition">Ignore</button>
+              </div>
+            </td>
+          </tr>`
+          )
+          .join("");
+
+        tbody.querySelectorAll(".act-btn").forEach((btn) => {
+          btn.addEventListener("click", () => takeAction(btn.dataset.id, btn.dataset.action, btn));
+        });
+      } catch (err) {
+        SafeScroll.showToast(err.message, "error");
+      }
+    }
+
+    async function takeAction(id, action, btn) {
+      btn.disabled = true;
+      try {
+        const res = await SafeScroll.apiFetch(`/api/comments/${id}/action`, {
+          method: "PATCH",
+          body: JSON.stringify({ action }),
+        });
+        SafeScroll.showToast(res.message, "success");
+        await Promise.all([loadFlaggedTable(), refreshStatsOnly()]);
+      } catch (err) {
+        SafeScroll.showToast(err.message, "error");
+        btn.disabled = false;
+      }
+    }
+
+    async function refreshStatsOnly() {
+      const stats = await SafeScroll.apiFetch("/api/stats");
+      document.getElementById("kpi-total").textContent = stats.total_comments.toLocaleString();
+      document.getElementById("kpi-flagged").textContent = stats.flagged_comments.toLocaleString();
+      document.getElementById("kpi-high").textContent = `${stats.high_severity.toLocaleString()} high severity`;
+      document.getElementById("kpi-toxic-pct").textContent = `${stats.toxic_pct.toFixed(1)}%`;
+      document.getElementById("kpi-pending").textContent = stats.pending_reviews.toLocaleString();
+      renderLabelChart(stats);
+    }
+
+    async function loadAll() {
+      SafeScroll.setPageSpinner("dashboard-loader", true);
+      try {
+        const [stats, trend, topics, alerts] = await Promise.all([
+          SafeScroll.apiFetch("/api/stats"),
+          SafeScroll.apiFetch("/api/trend"),
+          SafeScroll.apiFetch("/api/topics"),
+          SafeScroll.apiFetch("/api/alerts"),
+        ]);
+
+        document.getElementById("kpi-total").textContent = stats.total_comments.toLocaleString();
+        document.getElementById("kpi-flagged").textContent = stats.flagged_comments.toLocaleString();
+        document.getElementById("kpi-high").textContent = `${stats.high_severity.toLocaleString()} high severity`;
+        document.getElementById("kpi-toxic-pct").textContent = `${stats.toxic_pct.toFixed(1)}%`;
+        document.getElementById("kpi-pending").textContent = stats.pending_reviews.toLocaleString();
+
+        renderAlertBanner(alerts);
+        renderTrendChart(trend);
+        renderLabelChart(stats);
+        renderTopicsChart(topics);
+        await loadFlaggedTable();
+      } catch (err) {
+        SafeScroll.showToast(err.message, "error");
+      } finally {
+        SafeScroll.setPageSpinner("dashboard-loader", false);
+      }
+    }
+
+    if (currentUser) loadAll();
+  </script>
+</body>
+</html>
+

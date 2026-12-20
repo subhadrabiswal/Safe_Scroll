@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report Harassment — SafeScroll</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="flex flex-col min-h-screen">
+  <div id="navbar-mount"></div>
+
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    <div class="space-y-2">
+      <span class="badge badge-low">Anonymous &amp; Safe</span>
+      <h1 class="text-3xl sm:text-4xl font-bold text-white tracking-tight">Report Online Harassment</h1>
+      <p class="text-slate-400 text-sm sm:text-base">
+        No login or personal details required. SafeScroll analyzes the reported text and automatically escalates flagged content to the human moderation queue.
+      </p>
+    </div>
+
+    <div class="ss-card p-6 sm:p-8 space-y-5">
+      <form id="report-form" class="space-y-5">
+        <div>
+          <label for="platform" class="block text-xs font-semibold uppercase tracking-wide text-slate-300 mb-1.5">Where did this happen?</label>
+          <select id="platform" class="ss-input w-full px-3.5 py-2.5 text-sm">
+            <option value="College Group">College Group (WhatsApp / Telegram)</option>
+            <option value="Instagram">Instagram</option>
+            <option value="YouTube">YouTube</option>
+            <option value="X">X (Twitter)</option>
+            <option value="Reddit">Reddit</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="report-text" class="block text-xs font-semibold uppercase tracking-wide text-slate-300">Reported Comment or Message</label>
+            <span id="report-char" class="text-xs text-slate-400">0 / 2000</span>
+          </div>
+          <textarea id="report-text" rows="5" maxlength="2000" required placeholder="Paste the abusive or threatening message here (avoid including your own name or phone number)..." class="ss-input w-full p-3.5 text-sm resize-y"></textarea>
+        </div>
+
+        <div class="rounded-xl bg-teal-500/10 border border-teal-400/25 p-3.5 text-xs text-teal-100 leading-relaxed">
+          <strong>Privacy Promise:</strong> Your identity is never collected. Only the reported text and platform are saved. If you are in immediate physical danger, please contact campus security or emergency services directly.
+        </div>
+
+        <button id="report-submit" type="submit" class="ss-btn-primary px-6 py-2.5 text-sm inline-flex items-center gap-2">
+          <span id="report-spinner" class="ss-spinner ss-spinner-sm hidden"></span>
+          <span id="report-btn-text">Submit Anonymous Report</span>
+        </button>
+      </form>
+
+      <!-- Empty / awaiting confirmation state -->
+      <div id="report-result" class="hidden pt-5 border-t border-slate-800 space-y-3"></div>
+    </div>
+
+    <div id="report-history-empty" class="ss-card p-5 text-center text-xs text-slate-400">
+      Reports submitted in this session are not linked to any browser account or identity.
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+  <div id="toast-container"></div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    SafeScroll.renderNavbar("report");
+    SafeScroll.renderFooter();
+
+    const textEl = document.getElementById("report-text");
+    const charEl = document.getElementById("report-char");
+    const form = document.getElementById("report-form");
+    const submitBtn = document.getElementById("report-submit");
+    const spinner = document.getElementById("report-spinner");
+    const btnText = document.getElementById("report-btn-text");
+    const resultEl = document.getElementById("report-result");
+
+    textEl.addEventListener("input", () => {
+      charEl.textContent = `${textEl.value.length} / 2000`;
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const comment_text = textEl.value.trim();
+      const platform = document.getElementById("platform").value;
+
+      if (!comment_text) {
+        SafeScroll.showToast("Please paste the message you want to report.", "error");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      spinner.classList.remove("hidden");
+      btnText.textContent = "Submitting...";
+
+      try {
+        const res = await SafeScroll.apiFetch("/api/report", {
+          method: "POST",
+          body: JSON.stringify({ comment_text, platform }),
+        });
+
+        resultEl.classList.remove("hidden");
+        const alertClass = res.flagged ? "alert-amber" : "alert-green";
+        resultEl.innerHTML = `
+          <div class="p-4 rounded-xl ${alertClass} space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="font-semibold text-sm">Report #${SafeScroll.escapeHtml(res.id)} Submitted</div>
+              ${SafeScroll.severityBadge(res.severity)}
+            </div>
+            <p class="text-sm leading-relaxed">${SafeScroll.escapeHtml(res.message)}</p>
+            <div class="text-xs opacity-80">
+              Top category: <strong>${SafeScroll.escapeHtml(SafeScroll.LABEL_NAMES[res.top_label] || res.top_label)}</strong>
+              (${Math.round(res.max_score * 100)}%) &middot; Status: ${SafeScroll.escapeHtml(res.status.replace(/_/g, " "))}
+            </div>
+          </div>`;
+
+        SafeScroll.showToast("Anonymous report submitted successfully.", "success");
+        textEl.value = "";
+        charEl.textContent = "0 / 2000";
+      } catch (err) {
+        SafeScroll.showToast(err.message, "error");
+      } finally {
+        submitBtn.disabled = false;
+        spinner.classList.add("hidden");
+        btnText.textContent = "Submit Anonymous Report";
+      }
+    });
+  </script>
+</body>
+</html>
+

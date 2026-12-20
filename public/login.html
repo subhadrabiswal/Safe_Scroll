@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff Login — SafeScroll</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="flex flex-col min-h-screen">
+  <div id="navbar-mount"></div>
+
+  <main class="flex-1 flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-md space-y-6">
+      <div class="ss-card p-8 border-teal-500/20 shadow-2xl space-y-6">
+        <div class="text-center space-y-2">
+          <div class="flex justify-center" id="login-logo"></div>
+          <h1 class="text-2xl font-bold text-white">Staff Sign In</h1>
+          <p class="text-sm text-slate-400">Access the SafeScroll moderation queue or admin insights portal.</p>
+        </div>
+
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="username" class="block text-xs font-semibold uppercase tracking-wide text-slate-300 mb-1.5">Username</label>
+            <input id="username" name="username" type="text" required autocomplete="username" placeholder="moderator1" class="ss-input w-full px-3.5 py-2.5 text-sm" />
+          </div>
+
+          <div>
+            <label for="password" class="block text-xs font-semibold uppercase tracking-wide text-slate-300 mb-1.5">Password</label>
+            <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password" class="ss-input w-full px-3.5 py-2.5 text-sm" />
+          </div>
+
+          <button id="login-submit" type="submit" class="ss-btn-primary w-full py-2.5 text-sm flex items-center justify-center gap-2">
+            <span id="login-spinner" class="ss-spinner ss-spinner-sm hidden"></span>
+            <span id="login-btn-text">Sign In</span>
+          </button>
+        </form>
+
+        <div id="login-empty-hint" class="pt-4 border-t border-slate-800 space-y-2.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-center">Demo Accounts (Local Seed)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-user="moderator1" data-pass="Mod@12345" class="demo-fill ss-btn-secondary py-2 px-2 text-xs text-center">
+              <div class="font-semibold text-teal-300">moderator1</div>
+              <div class="text-[10px] text-slate-400">Moderator role</div>
+            </button>
+            <button type="button" data-user="admin1" data-pass="Admin@12345" class="demo-fill ss-btn-secondary py-2 px-2 text-xs text-center">
+              <div class="font-semibold text-amber-300">admin1</div>
+              <div class="text-[10px] text-slate-400">Admin role</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-center text-xs text-slate-500">
+        Are you a student reporting harassment? <a href="/report.html" class="text-teal-300 hover:underline">Submit anonymously without login &rarr;</a>
+      </p>
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+  <div id="toast-container"></div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    SafeScroll.renderNavbar("login");
+    SafeScroll.renderFooter();
+    document.getElementById("login-logo").innerHTML = SafeScroll.SHIELD_SVG;
+
+    // If already signed in, redirect straight to role dashboard
+    const existing = SafeScroll.getUser();
+    if (existing && SafeScroll.getToken()) {
+      window.location.href = existing.role === "admin" ? "/admin.html" : "/dashboard.html";
+    }
+
+    document.querySelectorAll(".demo-fill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("username").value = btn.dataset.user;
+        document.getElementById("password").value = btn.dataset.pass;
+      });
+    });
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+      const submitBtn = document.getElementById("login-submit");
+      const spinner = document.getElementById("login-spinner");
+      const btnText = document.getElementById("login-btn-text");
+
+      if (!username || !password) {
+        SafeScroll.showToast("Please enter both username and password.", "error");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      spinner.classList.remove("hidden");
+      btnText.textContent = "Signing in...";
+
+      try {
+        const res = await SafeScroll.apiFetch("/api/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ username, password }),
+        });
+        SafeScroll.setAuth(res.access_token, res.user);
+        SafeScroll.showToast(`Welcome back, ${res.user.username}!`, "success", 2000);
+        const target = res.user.role === "admin" ? "/admin.html" : "/dashboard.html";
+        setTimeout(() => {
+          window.location.href = target;
+        }, 350);
+      } catch (err) {
+        SafeScroll.showToast(err.message || "Login failed.", "error");
+      } finally {
+        submitBtn.disabled = false;
+        spinner.classList.add("hidden");
+        btnText.textContent = "Sign In";
+      }
+    });
+  </script>
+</body>
+</html>
+

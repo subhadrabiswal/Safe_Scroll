@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeScroll — Early Warning for Online Harassment</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="flex flex-col min-h-screen">
+  <div id="navbar-mount"></div>
+
+  <!-- Optional page loading indicator -->
+  <div id="page-spinner" class="hidden fixed inset-0 bg-[#060d1b]/65 backdrop-blur-sm z-50 flex items-center justify-center">
+    <div class="ss-spinner"></div>
+  </div>
+
+  <main class="flex-1">
+    <!-- Hero -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 lg:pt-20">
+      <div class="grid lg:grid-cols-12 gap-10 items-center">
+        <div class="lg:col-span-7 space-y-6">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-500/10 border border-teal-400/30 text-teal-300 text-xs font-semibold tracking-wide">
+            <span class="w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
+            PRIVACY-FIRST CAMPUS SAFETY PLATFORM
+          </div>
+
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] text-white">
+            Catch cyberbullying early.<br />
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-teal-300 to-sky-400">Keep students safe.</span>
+          </h1>
+
+          <p class="text-lg text-slate-300 max-w-2xl leading-relaxed">
+            SafeScroll detects harassment, threats, and hate speech across college groups and social platforms in English and Roman-Hindi (Hinglish). It alerts moderators and administrators early — with hashed identities and human review at every step.
+          </p>
+
+          <div class="flex flex-wrap gap-3 pt-2">
+            <a href="/try.html" class="ss-btn-primary px-6 py-3 text-sm sm:text-base inline-flex items-center gap-2">
+              Try Live Detector
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+              </svg>
+            </a>
+            <a href="/report.html" class="ss-btn-secondary px-6 py-3 text-sm sm:text-base">
+              Report Anonymously
+            </a>
+            <a href="/login.html" class="px-5 py-3 text-sm sm:text-base text-teal-300 hover:text-teal-200 font-medium transition">
+              Staff Login &rarr;
+            </a>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3 text-xs text-slate-400">
+            <span class="flex items-center gap-1.5"><span class="text-teal-400">&#10003;</span> AI suggests, humans decide</span>
+            <span class="flex items-center gap-1.5"><span class="text-teal-400">&#10003;</span> SHA-256 anonymised IDs</span>
+            <span class="flex items-center gap-1.5"><span class="text-teal-400">&#10003;</span> English + Hinglish lexicon</span>
+          </div>
+        </div>
+
+        <!-- Live preview card -->
+        <div class="lg:col-span-5">
+          <div class="ss-card p-6 border-teal-500/25 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-semibold uppercase tracking-wider text-teal-300">System Health &amp; Signal Flow</div>
+              <span id="api-status-pill" class="badge badge-low">Ready</span>
+            </div>
+
+            <div class="rounded-xl bg-[#071122] border border-slate-800 p-4 space-y-3">
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span>Sample Flagged Signal</span>
+                <span class="badge badge-high">High Severity</span>
+              </div>
+              <p class="text-sm text-slate-200 italic">&ldquo;Watch your back outside the hostel gate tonight after #exams.&rdquo;</p>
+              <div class="space-y-2 pt-1">
+                <div>
+                  <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Threat</span><span class="text-rose-300 font-semibold">85%</span></div>
+                  <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-rose-500 rounded-full" style="width: 85%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Toxic</span><span class="text-amber-300 font-semibold">78%</span></div>
+                  <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-amber-400 rounded-full" style="width: 78%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Severe Toxic</span><span class="text-teal-300 font-semibold">62%</span></div>
+                  <div class="h-2 rounded-full bg-slate-800 overflow-hidden"><div class="h-full bg-teal-400 rounded-full" style="width: 62%"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 text-center">
+              <div class="rounded-xl bg-[#071122] border border-slate-800 p-3">
+                <div class="text-xl font-bold text-teal-300">6</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Risk Labels</div>
+              </div>
+              <div class="rounded-xl bg-[#071122] border border-slate-800 p-3">
+                <div class="text-xl font-bold text-sky-300">10-ch</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Hash ID Only</div>
+              </div>
+              <div class="rounded-xl bg-[#071122] border border-slate-800 p-3">
+                <div class="text-xl font-bold text-amber-300">30d</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Spike Radar</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works / Role cards -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div class="text-center max-w-2xl mx-auto mb-10">
+        <h2 class="text-2xl sm:text-3xl font-bold text-white">Built for students, moderators &amp; campus leaders</h2>
+        <p class="text-slate-400 mt-2 text-sm sm:text-base">Every role gets the exact signal it needs without exposing student identities.</p>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-6">
+        <a href="/try.html" class="ss-card p-6 space-y-3 hover:-translate-y-1">
+          <div class="w-10 h-10 rounded-xl bg-teal-500/15 border border-teal-400/30 flex items-center justify-center text-teal-300 font-bold">01</div>
+          <h3 class="text-lg font-semibold text-white">Public Students</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">No login required. Test a message with the Try-It checker or submit harassment anonymously to the review queue.</p>
+          <div class="text-xs font-semibold text-teal-300 pt-1">Open Try-It &amp; Report &rarr;</div>
+        </a>
+
+        <a href="/dashboard.html" class="ss-card p-6 space-y-3 hover:-translate-y-1">
+          <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-300 font-bold">02</div>
+          <h3 class="text-lg font-semibold text-white">Moderators</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">Filter flagged comments by label, severity, and status. Upload CSV batches and record Delete, Warn, or Ignore decisions with audit logs.</p>
+          <div class="text-xs font-semibold text-sky-300 pt-1">Go to Dashboard &rarr;</div>
+        </a>
+
+        <a href="/admin.html" class="ss-card p-6 space-y-3 hover:-translate-y-1">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300 font-bold">03</div>
+          <h3 class="text-lg font-semibold text-white">College Admins</h3>
+          <p class="text-sm text-slate-400 leading-relaxed">Spot red/amber weekly toxicity spikes, trending hashtags, repeat anonymised accounts, and export executive summaries for cyber cells.</p>
+          <div class="text-xs font-semibold text-amber-300 pt-1">Open Admin View &rarr;</div>
+        </a>
+      </div>
+    </section>
+
+    <!-- Privacy & Architecture Highlights -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div class="ss-card p-6 sm:p-8 grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div>
+          <h4 class="font-semibold text-teal-300 text-sm uppercase tracking-wide">Hybrid ML + Lexicon</h4>
+          <p class="text-sm text-slate-400 mt-1.5">TF-IDF + Logistic Regression across 6 labels combined with English &amp; Roman-Hindi threat and abuse rules.</p>
+        </div>
+        <div>
+          <h4 class="font-semibold text-teal-300 text-sm uppercase tracking-wide">Human-in-the-Loop</h4>
+          <p class="text-sm text-slate-400 mt-1.5">SafeScroll never auto-bans users. Every flagged comment is reviewed and logged with the moderator's action.</p>
+        </div>
+        <div>
+          <h4 class="font-semibold text-teal-300 text-sm uppercase tracking-wide">Privacy by Design</h4>
+          <p class="text-sm text-slate-400 mt-1.5">Real usernames are discarded on ingest; only the first 10 hex characters of a SHA-256 hash are stored.</p>
+        </div>
+        <div>
+          <h4 class="font-semibold text-teal-300 text-sm uppercase tracking-wide">Zero-Bloat Serverless</h4>
+          <p class="text-sm text-slate-400 mt-1.5">Pure-Python JSON inference runs fast under Vercel limits backed by Supabase PostgreSQL.</p>
+        </div>
+      </div>
+
+      <!-- Empty state placeholder for dynamic feed status -->
+      <div id="health-note" class="mt-6 text-center text-xs text-slate-500"></div>
+    </section>
+  </main>
+
+  <div id="footer-mount"></div>
+  <div id="toast-container"></div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    SafeScroll.renderNavbar("home");
+    SafeScroll.renderFooter();
+
+    (async () => {
+      const pill = document.getElementById("api-status-pill");
+      const note = document.getElementById("health-note");
+      try {
+        const res = await SafeScroll.apiFetch("/api/health");
+        if (res && res.status === "ok") {
+          pill.className = "badge badge-low";
+          pill.textContent = "System Online";
+          note.textContent = `Connected to ${res.database.info} · Model source: ${res.model.source}`;
+        } else {
+          pill.className = "badge badge-medium";
+          pill.textContent = "Degraded";
+          note.textContent = "API reachable, awaiting full database/model initialization.";
+        }
+      } catch (err) {
+        pill.className = "badge badge-high";
+        pill.textContent = "Offline";
+        note.textContent = "Backend health check could not be reached.";
+        SafeScroll.showToast(err.message, "error");
+      }
+    })();
+  </script>
+</body>
+</html>
+

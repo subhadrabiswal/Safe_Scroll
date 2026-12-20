@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Insights — SafeScroll</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body class="flex flex-col min-h-screen">
+  <div id="navbar-mount"></div>
+
+  <!-- Loading overlay -->
+  <div id="admin-loader" class="fixed inset-0 bg-[#060d1b]/70 backdrop-blur-sm z-50 flex flex-col items-center justify-center gap-3">
+    <div class="ss-spinner"></div>
+    <p class="text-sm text-slate-300">Compiling executive safety briefing...</p>
+  </div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">Admin Safety Intelligence</h1>
+        <p class="text-sm text-slate-400 mt-0.5">Weekly spike alerts, repeat anonymised accounts, and briefing notes for college authorities.</p>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button id="copy-summary-btn" type="button" class="ss-btn-secondary px-4 py-2 text-sm">Copy Summary</button>
+        <button type="button" onclick="window.print()" class="ss-btn-primary px-4 py-2 text-sm">Print Briefing</button>
+      </div>
+    </div>
+
+    <!-- Executive Summary Card -->
+    <section class="ss-card p-6 sm:p-7 border-teal-500/25 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-teal-300">Automated Briefing Summary</div>
+          <h2 class="text-xl font-bold text-white mt-0.5">Campus Harassment Risk Overview</h2>
+        </div>
+        <div id="summary-badge"></div>
+      </div>
+
+      <p id="summary-narrative" class="text-sm sm:text-base text-slate-200 leading-relaxed"></p>
+
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+        <div class="rounded-xl bg-[#071122] border border-slate-800 p-3.5">
+          <div class="text-[11px] text-slate-400 uppercase">Worst Topic</div>
+          <div id="sum-topic" class="text-lg font-bold text-teal-300 mt-1">—</div>
+        </div>
+        <div class="rounded-xl bg-[#071122] border border-slate-800 p-3.5">
+          <div class="text-[11px] text-slate-400 uppercase">Top Trigger Label</div>
+          <div id="sum-label" class="text-lg font-bold text-amber-300 mt-1">—</div>
+        </div>
+        <div class="rounded-xl bg-[#071122] border border-slate-800 p-3.5">
+          <div class="text-[11px] text-slate-400 uppercase">7d vs Prior 7d Change</div>
+          <div id="sum-change" class="text-lg font-bold text-rose-300 mt-1">—</div>
+        </div>
+        <div class="rounded-xl bg-[#071122] border border-slate-800 p-3.5">
+          <div class="text-[11px] text-slate-400 uppercase">Repeat Accounts (3+)</div>
+          <div id="sum-offenders" class="text-lg font-bold text-sky-300 mt-1">—</div>
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-slate-800 space-y-2.5">
+        <div class="text-xs font-semibold uppercase tracking-wide text-slate-400">Recommended Actions for College / Cyber Cell</div>
+        <ol id="summary-recs" class="space-y-2 text-sm text-slate-200 list-decimal list-inside"></ol>
+      </div>
+    </section>
+
+    <!-- Spike Alerts Grid -->
+    <section class="space-y-3">
+      <h2 class="text-base font-semibold text-white">Weekly Spike Alerts (Overall &amp; Per Label)</h2>
+      <div id="alerts-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Charts -->
+    <section class="grid lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-7 ss-card p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-white">30-Day Toxicity Rate &amp; Flagged Volume</h2>
+          <span class="text-[11px] text-slate-400">Daily trend</span>
+        </div>
+        <div class="relative h-64 flex-1">
+          <canvas id="adminTrendChart"></canvas>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 ss-card p-5 flex flex-col">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-white">Hotspot Topics</h2>
+          <span id="admin-topics-source" class="text-[11px] text-slate-400">Hashtags</span>
+        </div>
+        <div class="relative h-64 flex-1">
+          <canvas id="adminTopicsChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Repeat Offenders Table -->
+    <section class="ss-card overflow-hidden">
+      <div class="p-5 border-b border-slate-800/80 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-white">Repeat Anonymised Accounts (3+ Flagged Comments)</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Identities are strictly hashed (first 10 chars of SHA-256). No real names are stored.</p>
+        </div>
+        <a href="/dashboard.html" class="ss-btn-secondary px-3.5 py-1.5 text-xs whitespace-nowrap no-print">Open Queue &rarr;</a>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-slate-800 bg-[#071122]/80 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-3 px-4">Anon ID</th>
+              <th class="py-3 px-4">Flagged Count</th>
+              <th class="py-3 px-4">Pending</th>
+              <th class="py-3 px-4">Top Label</th>
+              <th class="py-3 px-4">Max Severity</th>
+              <th class="py-3 px-4">Platforms</th>
+              <th class="py-3 px-4">Last Seen</th>
+            </tr>
+          </thead>
+          <tbody id="offenders-tbody" class="divide-y divide-slate-800/60"></tbody>
+        </table>
+      </div>
+
+      <div id="offenders-empty" class="hidden py-12 text-center text-sm text-slate-400">
+        No repeat anonymised accounts with 3 or more flagged comments detected yet.
+      </div>
+    </section>
+  </main>
+
+  <div id="footer-mount"></div>
+  <div id="toast-container"></div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    const currentUser = SafeScroll.requireAuth(["moderator", "admin"]);
+    SafeScroll.renderNavbar("admin");
+    SafeScroll.renderFooter();
+    SafeScroll.setupChartDefaults();
+
+    let latestSummaryText = "";
+    let charts = { trend: null, topics: null };
+
+    document.getElementById("copy-summary-btn").addEventListener("click", async () => {
+      if (!latestSummaryText) return;
+      try {
+        await navigator.clipboard.writeText(latestSummaryText);
+        SafeScroll.showToast("Briefing summary copied to clipboard.", "success");
+      } catch {
+        SafeScroll.showToast("Could not copy automatically.", "error");
+      }
+    });
+
+    function alertCardClass(level) {
+      if (level === "red") return "alert-red";
+      if (level === "amber") return "alert-amber";
+      return "alert-green";
+    }
+
+    function renderAlerts(alerts) {
+      const grid = document.getElementById("alerts-grid");
+      const items = [
+        {
+          title: "Overall Toxicity",
+          level: alerts.overall.level,
+          change_pct: alerts.overall.change_pct,
+          message: alerts.overall.message,
+          meta: `${alerts.overall.rate_last_7_days_pct}% last 7d vs ${alerts.overall.rate_previous_7_days_pct}% prior 7d`,
+        },
+        ...alerts.labels.map((l) => ({
+          title: l.display_name,
+          level: l.level,
+          change_pct: l.change_pct,
+          message: l.message,
+          meta: `${l.count_last_7_days} last 7d vs ${l.count_previous_7_days} prior 7d`,
+        })),
+      ];
+
+      grid.innerHTML = items
+        .map(
+          (item) => `
+        <div class="rounded-2xl p-4 space-y-1.5 ${alertCardClass(item.level)}">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider">${SafeScroll.escapeHtml(item.title)}</span>
+            <span class="text-xs font-extrabold">${item.change_pct >= 0 ? "+" : ""}${item.change_pct}%</span>
+          </div>
+          <div class="text-sm font-semibold">${SafeScroll.escapeHtml(item.message)}</div>
+          <div class="text-[11px] opacity-80">${SafeScroll.escapeHtml(item.meta)}</div>
+        </div>`
+        )
+        .join("");
+    }
+
+    function renderCharts(trend, topics) {
+      const tCtx = document.getElementById("adminTrendChart").getContext("2d");
+      if (charts.trend) charts.trend.destroy();
+      const series = trend.series || [];
+      charts.trend = new Chart(tCtx, {
+        type: "line",
+        data: {
+          labels: series.map((d) => d.label),
+          datasets: [
+            {
+              label: "Toxic %",
+              data: series.map((d) => d.toxic_pct),
+              borderColor: "#f43f5e",
+              backgroundColor: "rgba(244,63,94,0.12)",
+              fill: true,
+              tension: 0.35,
+              yAxisID: "y1",
+              pointRadius: 2,
+            },
+            {
+              label: "Flagged Comments",
+              data: series.map((d) => d.flagged),
+              borderColor: "#2dd4bf",
+              tension: 0.35,
+              yAxisID: "y",
+              pointRadius: 2,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          plugins: { legend: { position: "top", labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 10, font: { size: 10 } }, grid: { display: false } },
+            y: { beginAtZero: true, position: "left" },
+            y1: { beginAtZero: true, position: "right", grid: { drawOnChartArea: false }, ticks: { callback: (v) => v + "%" } },
+          },
+        },
+      });
+
+      const tpCtx = document.getElementById("adminTopicsChart").getContext("2d");
+      if (charts.topics) charts.topics.destroy();
+      document.getElementById("admin-topics-source").textContent =
+        topics.source === "hashtags" ? "Hashtags" : "Keywords";
+      const list = (topics.items || []).slice(0, 8);
+      charts.topics = new Chart(tpCtx, {
+        type: "bar",
+        data: {
+          labels: list.map((i) => i.topic),
+          datasets: [
+            { label: "Total Flagged", data: list.map((i) => i.count), backgroundColor: "#14b8a6", borderRadius: 5 },
+            { label: "High Severity", data: list.map((i) => i.high_severity), backgroundColor: "#f43f5e", borderRadius: 5 },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "top", labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: { x: { grid: { display: false } }, y: { beginAtZero: true } },
+        },
+      });
+    }
+
+    function renderOffenders(data) {
+      const tbody = document.getElementById("offenders-tbody");
+      const empty = document.getElementById("offenders-empty");
+      const items = data.items || [];
+      if (!items.length) {
+        tbody.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+      tbody.innerHTML = items
+        .map(
+          (o) => `
+        <tr class="hover:bg-slate-800/35 transition">
+          <td class="py-3 px-4 font-mono text-xs text-teal-300 font-semibold">#${SafeScroll.escapeHtml(o.anon_id)}</td>
+          <td class="py-3 px-4 text-sm font-bold text-white">${o.flagged_count}</td>
+          <td class="py-3 px-4 text-xs text-slate-300">${o.pending_count}</td>
+          <td class="py-3 px-4 text-xs text-slate-200">${SafeScroll.escapeHtml(SafeScroll.LABEL_NAMES[o.top_label] || o.top_label)}</td>
+          <td class="py-3 px-4">${SafeScroll.severityBadge(o.severity)}</td>
+          <td class="py-3 px-4 text-xs text-slate-300">${SafeScroll.escapeHtml(o.platforms.join(", "))}</td>
+          <td class="py-3 px-4 text-xs text-slate-400 whitespace-nowrap">${SafeScroll.formatDate(o.last_seen)}</td>
+        </tr>`
+        )
+        .join("");
+    }
+
+    async function loadAdmin() {
+      SafeScroll.setPageSpinner("admin-loader", true);
+      try {
+        const [summary, alerts, trend, topics, offenders] = await Promise.all([
+          SafeScroll.apiFetch("/api/summary"),
+          SafeScroll.apiFetch("/api/alerts"),
+          SafeScroll.apiFetch("/api/trend"),
+          SafeScroll.apiFetch("/api/topics"),
+          SafeScroll.apiFetch("/api/offenders"),
+        ]);
+
+        const lvl = summary.alert_level;
+        document.getElementById("summary-badge").innerHTML =
+          lvl === "red"
+            ? `<span class="badge badge-high">Red Spike Alert</span>`
+            : lvl === "amber"
+            ? `<span class="badge badge-medium">Amber Watch</span>`
+            : `<span class="badge badge-low">Baseline Stable</span>`;
+
+        document.getElementById("summary-narrative").textContent = summary.narrative;
+        document.getElementById("sum-topic").textContent = summary.worst_topic;
+        document.getElementById("sum-label").textContent = summary.top_label_display;
+        const chg = summary.key_metrics.change_pct;
+        document.getElementById("sum-change").textContent = `${chg >= 0 ? "+" : ""}${chg}%`;
+        document.getElementById("sum-offenders").textContent = summary.key_metrics.repeat_offenders;
+
+        document.getElementById("summary-recs").innerHTML = (summary.recommendations || [])
+          .map((r) => `<li>${SafeScroll.escapeHtml(r)}</li>`)
+          .join("");
+
+        latestSummaryText =
+          `SafeScroll Executive Briefing\n\n${summary.narrative}\n\nRecommendations:\n` +
+          summary.recommendations.map((r, i) => `${i + 1}. ${r}`).join("\n");
+
+        renderAlerts(alerts);
+        renderCharts(trend, topics);
+        renderOffenders(offenders);
+      } catch (err) {
+        SafeScroll.showToast(err.message, "error");
+      } finally {
+        SafeScroll.setPageSpinner("admin-loader", false);
+      }
+    }
+
+    if (currentUser) loadAdmin();
+  </script>
+</body>
+</html>
+
